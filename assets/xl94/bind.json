@@ -1,0 +1,15 @@
+{
+  "mode": "BIND",
+  "height": 1.785,
+  "depth_scale": 1,
+  "skin": "Body",
+  "transfer": [
+    "Shoe_L",
+    "Shoe_R"
+  ],
+  "hip_x": 0.08405,
+  "shoulder_x": 0.1804,
+  "elbow_x": 0.44075,
+  "wrist_x": 0.65805,
+  "fingertip_x": 0.8405
+}

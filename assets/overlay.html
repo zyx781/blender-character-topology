@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@@NAME@@ · 原画与模型</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.55 "Microsoft YaHei UI",sans-serif;color:#203248;background:#e9eef3}main{margin:auto;max-width:1610px;padding:24px 34px}
+header,.controls,.topline,.modes{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header{justify-content:space-between;margin-bottom:18px}
+h1{font-size:25px;margin:0;font-weight:700}small{font-size:13px;color:#55687c}.brand{display:inline-block;color:#0b806d;font-weight:700;font-size:12px;letter-spacing:2px}
+.controls{background:white;padding:9px 12px;border:1px solid #d6dfe8;border-radius:13px;gap:18px}
+.modes{background:#edf2f6;border-radius:9px;padding:4px;gap:2px}
+button,input{font:inherit;cursor:pointer;accent-color:#127465}
+button{border:0;border-radius:7px;background:transparent;color:#516378;padding:6px 14px}
+button[aria-pressed=true]{color:white;background:#203753}
+button:hover{background:#0d776c;color:white}input[type=range]{width:135px}
+output{font-size:14px;min-width:45px;font-variant-numeric:tabular-nums}
+label{display:flex;align-items:center;gap:5px;font-size:14px;cursor:pointer}
+figure{margin:0;overflow:hidden;border:1px solid #cfd9e3;background:white;border-radius:15px}
+.topline{padding:9px 2%;font-size:13px;font-weight:600;color:#577088;position:relative;height:40px;background:#f8fafc;letter-spacing:2px}
+.topline span{position:absolute;transform:translateX(-50%)}
+#sheet{width:100%;position:relative;aspect-ratio:3/2;background:#fff;isolation:isolate;overflow:hidden}
+#sheet>*{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;user-select:none}
+#models{background:white;opacity:.58}
+#models img{position:absolute;height:100%;width:50%;top:0;transform:translateX(-50%)}
+#guides i,#guides em{position:absolute;display:block}
+#guides i{width:100%;left:0;border-top:1px dashed rgba(19,145,151,.51);font-style:normal}
+#guides b{position:absolute;left:.6%;transform:translateY(-50%);background:#ecfaf7;color:#077269;padding:1px 5px;border-radius:4px;font-size:clamp(9px,1vw,14px);font-weight:500}
+#guides em{height:100%;top:0;border-left:1px dashed #c1662677}
+section{display:grid;grid-template-columns:1fr 1fr 1.1fr;gap:12px;margin-top:13px}
+article{background:white;padding:15px 20px;border-radius:12px;border:1px solid #d6dfe8}
+article strong{display:block;margin:5px 0;font-size:18px}
+footer{color:#637386;font-size:13px;margin:18px 1px}
+@media(max-width:850px){main{padding:15px 9px}.controls{gap:7px}section{grid-template-columns:1fr}h1{font-size:22px}.modes button{padding:6px 10px}input[type=range]{width:110px}.topline{height:28px}.topline span{font-size:12px}}
+@media print{header,.topline,section,footer{display:none}figure{border:0}main{padding:0;max-width:none}@page{size:landscape;margin:5mm}}
+</style>
+<main>
+<header>
+<div><span class="brand">角色造型  /  @@HEIGHT@@ CM</span><h1>@@NAME@@　原画与模型</h1></div>
+<div class="controls">
+<div class="modes">
+<button data-mix="0" aria-pressed="false">原画</button>
+<button data-mix="58" aria-pressed="true">叠图</button>
+<button data-mix="100" aria-pressed="false">模型</button>
+</div>
+<div class="modes"><input id="slide" type="range" min="0" max="100" value="58" aria-label="模型不透明度"><output for="slide">58%</output></div>
+<label><input id="line" type="checkbox">结构线</label>
+</div>
+</header>
+<figure>
+<div class="topline"><span style="left:@@X0@@%">正面</span><span style="left:@@X1@@%">左向侧面</span><span style="left:@@X2@@%">背面</span></div>
+<div id="sheet">
+<img alt="原始三视设定" draggable="false" src="@@SHEET@@">
+<div id="models">@@MODEL@@</div>
+<div id="guides" hidden>@@GUIDES@@</div>
+</div>
+</figure>
+<section>
+<article><small>三向轮廓交并比</small><strong>@@IOU@@%</strong><small>正面 @@FRONT@@%　侧面 @@SIDE@@%　背面 @@BACK@@%</small></article>
+<article><small>关节定位偏差 · 36 个投影点</small><strong>中位 @@MEDIAN@@ px　最大 @@MAX@@ px</strong><small>对比网格推算的关节中心与原图标注，单位为原图像素。</small></article>
+<article><small>对稿方式</small><strong>同一脚底线，同一缩放比例</strong><small>三台正交相机拍摄同一个模型。按 1、2、3 切换图层，按 G 切换辅助线。</small></article>
+</section>
+<footer>白底线稿的轮廓由颜色阈值近似提取。轮廓交并比只反映占据区域，无法评价五官、衣褶和材质。用结构线查看肩、髋、膝和脚底是否对齐。</footer>
+</main>
+<script>
+const $=s=>document.querySelector(s), buttons=[...document.querySelectorAll('button[data-mix]')];
+const slide=$('#slide'), line=$('#line');
+function mix(n){n=Number(n);slide.value=n;$('#models').style.opacity=n/100;$('output').textContent=n+'%';
+buttons.forEach((el,i)=>el.setAttribute('aria-pressed',String(i===(n===0?0:n===100?2:1))))}
+buttons.forEach(btn=>btn.onclick=()=>mix(btn.dataset.mix));
+slide.oninput=()=>mix(slide.value);line.onchange=()=>$('#guides').hidden=!line.checked;
+document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;if(['1','2','3'].includes(e.key))buttons[+e.key-1].click();if(e.key.toLowerCase()==='g')line.click()});
+mix(slide.value);line.onchange();
+</script></html>

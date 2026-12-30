@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "character": "剑卫",
+  "preset": "guard",
+  "sha256": "45C0B6CBADBC8D506EF6BA7B60896B6B02C3C876655983BCD3413DE9BAF31EBE",
+  "page": [
+    1536,
+    1024
+  ],
+  "centers": [
+    309,
+    768,
+    1230
+  ],
+  "baseline": 1003,
+  "skull": 28,
+  "nominal_cm": 183,
+  "lines": {
+    "hair": 7,
+    "eye": 87,
+    "chin": 142,
+    "collar": 139,
+    "shoulderSeam": 185,
+    "cuff": 284,
+    "armwrap": 375,
+    "waistTop": 366,
+    "belt": 385,
+    "waistBottom": 401,
+    "hem": 467,
+    "fingertips": 560,
+    "crotch": 510,
+    "shin": 819,
+    "boot": 916
+  },
+  "joints": {
+    "shoulder": [
+      211,
+      776,
+      1328,
+      207
+    ],
+    "elbow": [
+      167,
+      783,
+      1372,
+      330
+    ],
+    "wrist": [
+      108,
+      761,
+      1430,
+      461
+    ],
+    "hip": [
+      259,
+      757,
+      1280,
+      477
+    ],
+    "knee": [
+      248,
+      750,
+      1292,
+      688
+    ],
+    "ankle": [
+      233,
+      770,
+      1306,
+      946
+    ]
+  },
+  "front_halfwidths": {
+    "neck": 26,
+    "shoulder": 104,
+    "bust": 84,
+    "waist": 67,
+    "sash": 69,
+    "hem": 91,
+    "thighOuter": 99,
+    "kneeOuter": 100,
+    "boot": 31
+  },
+  "profile": {
+    "head": [
+      706,
+      815
+    ],
+    "collar": [
+      730,
+      802
+    ],
+    "chest": [
+      694,
+      825
+    ],
+    "waist": [
+      694,
+      804
+    ],
+    "hips": [
+      694,
+      816
+    ],
+    "calf": [
+      734,
+      798
+    ],
+    "boot": [
+      668,
+      799
+    ]
+  },
+  "head_axes": [
+    0.889,
+    0.993,
+    0.874
+  ],
+  "head_center_y": -1.48
+}

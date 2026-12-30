@@ -1,0 +1,34 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>单图底模 · 正交对稿</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1160px;padding:28px 20px 42px;background:#f6f5f2;color:#2a3039;font:15px/1.7 system-ui,"Microsoft YaHei"}h1{font-size:26px;margin:0}p{color:#5d646f;margin:6px 0 16px}nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}button{font:inherit;border:1px solid #ced0d3;border-radius:6px;background:white;padding:5px 14px;cursor:pointer}button.active{background:#52354a;color:white}input{accent-color:#944466;width:190px}.stage{margin:14px auto;display:grid;grid-template-columns:1.5fr 1fr;gap:16px}canvas{width:100%;display:block;background:white;border-radius:9px}aside{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}img{width:100%;border-radius:8px}.wide{grid-column:span 2}a{color:#7b3656}small{color:#65697a}#note{border-left:3px solid #92546d;padding:5px 12px} @media(max-width:760px){.stage{grid-template-columns:1fr}}</style>
+<h1>单图底模 · 正交对稿</h1><p>左边是原图，右边是底模渲染。拖动分界线比较同一位置。脸和眼部共用身体标尺，没有按眼睛另做平移。</p>
+<nav><button class="active" id="face">正脸</button><button id="eye">双眼</button><button id="jaw">下颌</button><button id="overlay">半透明叠加</button><input type="range" id="mix" min="0" max="100" value="50" aria-label="分界位置"><span id="val">50%</span></nav>
+<div class="stage"><canvas id="board" width="1120" height="920"></canvas>
+<aside><div class="wide"><strong>同一底模的多角度检查</strong></div><img class="wide" src="study/portrait/front.png"><img src="study/portrait/oblique.png"><img src="study/portrait/profile.png">__LOW_VIEW__</aside></div>
+<p id="note">__RESULT__</p>
+<p>两侧眼睛的金色星芒是程序绘制的近似效果。被遮住的眉毛、耳侧和后脑需单独检查。全身的远侧手腕由对称侧推断，侧面肘深按肩腕插值。标尺拟合误差不等于整个人物的相似度。</p>
+<a href="study/body/guides.html">全身标尺</a>　<a href="study/guides/review.html">五官定位</a>　<a href="visible_checks.json">检查记录</a>
+<script>
+const ref=new Image(),model=new Image(),C=document.querySelector('#board'),ctx=C.getContext('2d'),range=document.querySelector('#mix');
+let zoom="face",blend=false;
+const [x,y,scale,eyeY]=__DATA__;
+function show(){
+ if(!ref.naturalWidth||!model.naturalWidth)return;
+ const W=C.width,H=C.height,t=range.value/100,k=W/(zoom==='eye'?362:zoom==='jaw'?320:630),dy=zoom==='eye'?eyeY:zoom==='jaw'?y+scale*720/2/1.26-61*scale:y+50;
+ ctx.fillStyle='#f2eeee';ctx.fillRect(0,0,W,H);
+ ctx.drawImage(ref,W/2-x*k,H/2-dy*k,ref.width*k,ref.height*k);
+ ctx.save();
+ if(blend)ctx.globalAlpha=t;else{ctx.beginPath();ctx.rect(t*W,0,W,H);ctx.clip()}
+ const span=scale*model.width*k;
+ ctx.drawImage(model,(W-span)/2,(H-span)/2+(y-dy)*k,span,span);
+ ctx.restore();if(!blend){ctx.fillStyle='#cc4679';ctx.fillRect(W*t,0,2,H)}
+ document.querySelector('#val').textContent=range.value+'%';
+}
+ref.onload=model.onload=show;ref.src=__SRC__;model.src="study/portrait/front.png";
+range.oninput=show;for(const name of ['face','eye','jaw','overlay'])document.getElementById(name).onclick=()=>{
+ if(name==='overlay')blend=!blend;else zoom=name;
+ for(const [i,on] of [['face',zoom==='face'],['eye',zoom==='eye'],['jaw',zoom==='jaw'],['overlay',blend]])document.getElementById(i).classList.toggle('active',on);show()
+};
+C.onpointermove=e=>{if(e.buttons===1){range.value=e.offsetX/C.clientWidth*100;show()}}
+</script></html>

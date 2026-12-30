@@ -1,0 +1,94 @@
+<!doctype html><html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src data:;style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>底网起形 · 原稿校对</title>
+<style>
+*{box-sizing:border-box}body{background:#faf9f6;color:#203344;font:15px/1.6 system-ui,'Microsoft YaHei',sans-serif;margin:auto;max-width:1700px;padding:22px}
+h1{margin:0;font-size:24px;letter-spacing:.5px}h2{font-size:17px;margin:4px 0 8px}
+header,nav{display:flex;flex-wrap:wrap;align-items:center;gap:12px}header{justify-content:space-between;margin-bottom:12px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:16px}aside,figure{margin:0;border-radius:12px;border:1px solid #dbdfdc;background:#fff;padding:15px}
+figure{padding:0;overflow:hidden;align-self:start}p{margin:6px 0 13px;color:#536371}small{color:#65717b}
+nav{margin:0 0 12px}label{display:flex;align-items:center;gap:5px}button,select{font:inherit;color:#194254;border-radius:5px;background:#fff;padding:4px 10px;border:1px solid #d2dadc;cursor:pointer}
+button[aria-pressed=true]{background:#233f48;color:#fff;border-color:#233f48}input{accent-color:#12766c}
+svg{display:block;width:100%;height:min(78vh,1050px);background:#f9f9f9}
+table{border-collapse:collapse;table-layout:fixed;text-align:right;font-variant-numeric:tabular-nums;width:100%;font-size:14px}td,th{padding:6px 2px;border-bottom:1px solid #e5e8e6}th:first-child,td:first-child{text-align:left}
+#impact{font-size:23px;color:#056c67;letter-spacing:.5px;margin:0 0 8px}
+#flag{color:#935522}.orange{color:#b15522}.teal{color:#046d67}
+@media(max-width:920px){main{display:block}aside{margin-top:10px}svg{height:67vh}}
+</style>
+<header><h1 id="headline">底网起形</h1><small>三面共用尺度　·　原图与求值网格的正交投影</small></header>
+<nav id="nav"><select aria-label="局部范围" id="zoom"><option value="all">全身</option><option value="head">颅顶至颈</option><option value="arm">肩、肘和手腕</option><option value="leg">髋、膝和脚踝</option></select>
+<label><input type="checkbox" id="origin" checked>原画</label><label class="orange"><input type="checkbox" id="before" checked>起形前</label><label class="teal"><input type="checkbox" id="after" checked>起形后</label><label><input type="checkbox" id="axis">关节轴</label><label id="toggleLimits"><input type="checkbox" id="intervals">衣层边界</label></nav>
+<main><figure><svg id="plate" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="frame"><rect id="screen" x="0" y="0"/></clipPath></defs><g clip-path="url(#frame)"><image id="img" href="data:image/png;base64,@@SHEET@@" opacity=".71"/><g id="outlines"></g><g id="skeleton"></g><g id="borders"></g></g></svg></figure>
+<aside><h2>六组关节估点的偏差中位数</h2><div id="impact"></div>
+<table><thead><tr><th>部位</th><th>起形前</th><th>起形后</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="flag"></p><div id="coverage"></div><p id="scope"></p>
+<small>数字为模型左右关节中心对称平均后与衣下推测位置的三维距离，单位为毫米。灰点表示估计目标。身体线落在衣服以内通常合理。请单独查身形、五官和侧面厚度。</small></aside></main>
+<script type="application/json" id="json">@@DATA@@</script><script>
+'use strict';
+const $=id=>document.getElementById(id),d=JSON.parse($('json').textContent),r=d.report,[W,H]=d.page;
+const k=['shoulder','elbow','wrist','hip','knee','ankle'],titles=['肩','肘','腕','髋','膝','踝'];
+const names={all:'三面',front:'正面',side:'侧面',back:'背面'},buttons={};
+const svg=(tag,parent,attrs)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const[n,v]of Object.entries(attrs))el.setAttribute(n,v);parent.append(el);return el};
+$('headline').textContent=d.character+'　·　底网起形';
+$('img').setAttribute('width',W);$('img').setAttribute('height',H);
+$('scope').textContent=r.pose_note;
+$('impact').textContent=r.before.median_mm.toFixed(2)+' → '+r.after.median_mm.toFixed(2)+' mm';
+$('flag').textContent='本次位移采用 '+(r.attempts.at(-1).strength*100).toFixed()+'%　·　仍需复核造型';
+for(let i=0;i<k.length;i++){
+ const tr=document.createElement('tr');$('rows').append(tr);
+ for(const txt of [titles[i],...['before','after'].map(a=>r[a].joint_estimates[k[i]].error_mm.toFixed(2))]){const td=document.createElement('td');td.textContent=txt;tr.append(td)}
+}
+let view='all';
+const checks=r.layer_limits?.after||[];
+$('toggleLimits').hidden=!checks.length;
+if(checks.length){
+ const title=document.createElement('h2');title.textContent='身体与原画衣层的投影间距';$('coverage').append(title);
+ const table=document.createElement('table');$('coverage').append(table);
+ for(const m of checks){
+  const row=document.createElement('tr'),n=document.createElement('td'),v=document.createElement('td'),b=document.createElement('button');
+  b.textContent=m.name;b.style.fontSize='13px';b.style.padding='2px 4px';
+  b.onclick=()=>{view=m.view;$('zoom').value=m.rows[0].edge_px[1]>.7*H?'leg':'arm';$('intervals').checked=true;$('before').checked=false;update()};
+  n.append(b);v.textContent=m.counts.IN_BAND+' / '+m.rows.length+' 在范围内';v.style.color=m.counts.IN_BAND<m.rows.length?'#b15522':'#046d67';
+  row.append(n,v);table.append(row);
+  const g=svg('g',$('borders'),{'data-layer':'goal','data-view':m.view});
+  for(const p of m.rows){
+   const [x,y]=p.edge_px,[u,w]=p.skin_px,c=p.status==='IN_BAND'?'#474593':'#c83121';
+   svg('line',g,{x1:x,y1:y,x2:u,y2:w,stroke:c,'stroke-width':1.5,'vector-effect':'non-scaling-stroke'});
+   svg('circle',g,{cx:x,cy:y,r:2,fill:c});
+  }
+ }
+ const text=document.createElement('small');text.textContent='点部位看取样。紫线在预设范围内，红线待查。二维余量不代表实际布料厚度。';$('coverage').append(text)
+}
+for(const name of Object.keys(names).reverse()){
+ const b=document.createElement('button');b.textContent=names[name];buttons[name]=b;$('nav').prepend(b);
+ b.onclick=()=>{view=name;if(name==='all')$('zoom').value='all';update()};
+}
+for(const [name,a] of Object.entries(d.layers)){
+ for(const item of ['before','after']){
+  const g=svg('g',$('outlines'),{'data-view':name,'data-layer':item,fill:'none',stroke:item==='before'?'#d55d11':'#00847f'});
+  svg('path',g,{d:a[item],'stroke-width':item==='before'?1.55:1.9,'stroke-linecap':'round','stroke-linejoin':'round','vector-effect':'non-scaling-stroke',opacity:item==='before' ? .78 : 1});
+ }
+ for(const [l,c] of [['goal','#505361'],['before','#d55d11'],['after','#00847f']]){
+  const g=svg('g',$('skeleton'),{'data-view':name,'data-layer':l,stroke:c,fill:c});
+  for(const [i,pt] of a.axes[l].entries()){
+   if(i%3!==0){const prev=a.axes[l][i-1];svg('line',g,{x1:prev[0],y1:prev[1],x2:pt[0],y2:pt[1],'stroke-width':1.4,'vector-effect':'non-scaling-stroke'})}
+   svg('circle',g,{cx:pt[0],cy:pt[1],r:3.4*H/1024})
+  }
+ }
+}
+function update(){
+ const mode=$('zoom').value;if(mode!=='all'&&view==='all')view='front';
+ const [l,b]=view==='all'?[0,W]:d.panels[view],center=view==='all'?W/2:r.registration[view].sole[0];
+ const [y,y2]=({all:[0,1],head:[0,.28],arm:[.114,.61],leg:[.39,1]})[mode];
+ const half=Math.min((b-l)/2,mode==='head' ? .155*H : W);
+ const box=mode==='all'?[l,0,b-l,H]:[Math.max(l,center-half),H*y,Math.min(b,center+half)-Math.max(l,center-half),H*(y2-y)];
+ $('plate').setAttribute('viewBox',box.join(' '));['x','y','width','height'].forEach((key,i)=>$('screen').setAttribute(key,box[i]));
+ for(const [k,b]of Object.entries(buttons))b.setAttribute('aria-pressed',String(k===view));
+ $('borders').style.display=$('intervals').checked?'':'none';$('skeleton').style.display=$('axis').checked?'':'none';
+ $('img').style.display=$('origin').checked?'':'none';
+ for(const g of document.querySelectorAll('[data-layer]'))g.style.display=(view==='all'||view===g.dataset.view)&&(g.dataset.layer==='goal'||$(g.dataset.layer).checked)?'':'none';
+}
+for(const id of ['zoom','origin','before','after','axis','intervals'])$(id).onchange=update;
+update();
+</script></html>

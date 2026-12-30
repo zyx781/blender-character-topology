@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>五官定位 · 原图复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ef;color:#25343c;font:15px/1.55 "Microsoft YaHei",sans-serif}main{max-width:1290px;margin:24px auto;padding:0 3%}
+h1{font-size:27px;letter-spacing:.04em;margin:3px 0}h2{font-size:17px;margin:10px 0}p{margin:7px 0 13px;color:#54616b}
+header,footer,.tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}button,select{font:inherit;border:1px solid #cdd7d9;border-radius:7px;background:white;color:inherit;cursor:pointer;padding:7px 13px}
+button.primary{background:#155b55;color:white;border-color:#155b55}button:hover{outline:2px solid #88bbb6}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:16px 0}
+article{background:white;min-width:0;padding:0 16px 14px;border:1px solid #deded7;border-radius:12px}canvas{display:block;width:100%;background:#f1f3f4;touch-action:none;cursor:crosshair}
+#warning{background:#fff4de;color:#8b4c19;padding:10px 16px;border-radius:8px}small{font-size:13px;color:#697785}label{white-space:nowrap}
+#info{font-variant-numeric:tabular-nums;color:#155b55}footer{padding-top:6px}@media(max-width:780px){.grid{grid-template-columns:1fr}main{margin:13px auto}}
+</style><main>
+<header><div><small>BLENDER　/　静态起形</small><h1>五官定位复核</h1></div><div class="tools"><button id="reset">复原选中点</button><button id="export" class="primary">导出修正量表</button></div></header>
+<p>拖动圆点微调，或选中名称后用方向键移动 0.25 像素。按住 Shift 每次移动 1 像素。原图和模型保持不变。</p>
+<div id="warning"></div>
+<div class="grid"><article><h2>正面 · 画面右侧用于对称起形</h2><canvas id="front" width="960" height="830"></canvas></article>
+<article><h2>侧面 · 鼻尖、唇缝与下巴前突</h2><canvas id="side" width="960" height="830"></canvas></article></div>
+<footer><div class="tools"><select id="pick" aria-label="调整位置"></select><span id="info"></span></div>
+<div class="tools"><label><input type="checkbox" id="show" checked>显示标点</label><label><input type="checkbox" id="raw">正脸原始 28 点</label><label><input type="checkbox" id="edge" checked>侧面轮廓采样</label></div></footer>
+<p id="notes"></p><small>正脸点可以来自左侧镜像。绿色为起形点，橙色为建议复核点，红色为当前选中点。轮廓采样和模型分数不能代表整脸相似度。</small>
+</main><script>
+const D=__GUIDES__, A=structuredClone(D.face), $=id=>document.getElementById(id);
+const names={'inner':'内眼角','outer':'外眼角','upper':'上眼睑','lower':'下眼睑','brow.0':'眉头','brow.1':'眉峰','brow.2':'眉尾','jaw.0':'下颌上段','jaw.1':'下颌下段','mouth_mid':'唇中','mouth':'嘴角','nose':'鼻尖','lip':'侧面唇缝','chin':'下巴前突'};
+const checks={'brow':'眉弧受遮挡或波动','eyes':'双眼信息不一致','chin-line':'颏底边缘不清','jaw':'下颌轮廓有疑点','mouth':'唇缝较宽','lip':'侧面唇线较淡','side-break':'侧面轮廓有断点','iris-color':'虹膜色不确定','brow-color':'眉色不确定'};
+const keys=Object.keys(names),point=(ob,k)=>k.split('.').reduce((o,x)=>o[x],ob),side=k=>['nose','lip','chin'].includes(k);
+const label=k=>D.check.some(f=>f===(['inner','outer','upper','lower'].includes(k)?'eyes':k.split('.')[0])||f==='side-break'&&side(k));
+for(const k of keys)$('pick').add(new Option(names[k],k));
+$('warning').textContent=D.check.length?'优先查看　'+D.check.map(k=>checks[k]||k).join('　·　'):'未触发稳定性提醒，仍需检查遮挡与斜面。';
+$('notes').textContent='眼形取画面'+(D.eyeSide==='image-left'?'左侧':'右侧')+'，眉弧取画面'+(D.browSide==='image-left'?'左侧':'右侧')+'。校正后导出 face-fixed.json，配合同目录的 body.json 重新生成。';
+const img=new Image(),views=['front','side'].map((id,i)=>{const el=$(id),c=el.getContext('2d'),w=(D.chin-D.eye)*3.12,h=w*el.height/el.width;return {el,c,w,h,x:D.centers[i]-w*.5,y:D.eye-.54*h,i}});
+function draw(){if(!img.naturalWidth)return;const key=$('pick').value;
+for(const v of views){let {c,el,x,y,w,h,i}=v;c.drawImage(img,x,y,w,h,0,0,el.width,el.height);
+function dot(p,r,color){c.beginPath();c.arc((p[0]-x)*el.width/w,(p[1]-y)*el.height/h,r,0,Math.PI*2);c.fillStyle=color;c.fill();c.strokeStyle='white';c.lineWidth=1.6;c.stroke()}
+if(!i&&$('raw').checked)D.raw.forEach(p=>dot(p,5,'#4e55c2'));if(i&&$('edge').checked)A.profile_check.forEach(p=>dot(p,3.8,'#434baf'));
+if($('show').checked)for(const k of keys)if(+side(k)===i)dot(point(A,k),key===k?9:6.4,key===k?'#ce254a':label(k)?'#ee8b13':'#087f73')}
+$('info').textContent=point(A,key).map(v=>v.toFixed(2)).join(' , ')+' px'}
+function set(k,u,v){const p=point(A,k);p[0]=+Math.max(0,Math.min(D.width,u)).toFixed(3);p[1]=+Math.max(0,Math.min(D.height,v)).toFixed(3);draw()}
+for(const v of views){let active=null;const xy=e=>{const r=v.el.getBoundingClientRect();return [v.x+(e.clientX-r.left)*v.w/r.width,v.y+(e.clientY-r.top)*v.h/r.height]};
+v.el.onpointerdown=e=>{if(!$('show').checked)return;const p=xy(e),dist=k=>Math.hypot(...point(A,k).map((n,i)=>n-p[i])),key=keys.filter(k=>+side(k)===v.i).sort((a,b)=>dist(a)-dist(b))[0];if(dist(key)>v.w*.035)return;active=key;$('pick').value=key;v.el.setPointerCapture(e.pointerId);draw()};
+v.el.onpointermove=e=>{if(active)set(active,...xy(e))};v.el.onpointerup=v.el.onpointercancel=()=>active=null}
+for(const k of ['pick','show','raw','edge'])$(k).onchange=draw;
+document.onkeydown=e=>{const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!m||e.target.tagName==='SELECT')return;e.preventDefault();let k=$('pick').value;set(k,...point(A,k).map((v,i)=>v+m[i]*(e.shiftKey?1:.25)))};
+$('reset').onclick=()=>set($('pick').value,...point(D.face,$('pick').value));
+$('export').onclick=()=>{const copy=structuredClone(A);copy.profile_check=copy.profile_check.filter(p=>['nose','lip','chin'].every(k=>Math.abs(p[1]-copy[k][1])>1.05));copy.note+=' · 人工复核导出';const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(copy,null,2)],{type:'application/json'}));a.download='face-fixed.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+img.onload=draw;img.src='data:image/png;base64,__IMAGE__';
+</script></html>

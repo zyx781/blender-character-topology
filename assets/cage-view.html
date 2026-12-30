@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>底模布线与相机对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101521;color:#edf1f9;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{margin:auto;max-width:1500px;padding:18px}h1{font-size:20px;margin:0}header,.row{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+article{margin-top:17px;display:grid;grid-template-columns:minmax(0,1fr) 290px;overflow:hidden;border-radius:16px;border:1px solid #303a4a}
+svg{display:block;width:100%;height:calc(100svh - 112px);min-height:500px;background:#354255;touch-action:none;user-select:none;cursor:grab}
+svg:active{cursor:grabbing}svg path{fill:none;stroke-linecap:round;vector-effect:non-scaling-stroke}
+aside{display:flex;flex-direction:column;gap:18px;padding:18px;background:#19202f}
+label{display:flex;align-items:center;gap:9px}label input[type=checkbox]{margin-left:auto}
+input{accent-color:#f5b3c5;cursor:pointer}input[type=range]{width:100%}
+button,select{font:inherit;color:inherit;background:#263246;border-radius:9px;border:1px solid #455267;padding:6px 13px;cursor:pointer;max-width:100%}
+button:hover{background:#3b485e}b{font-weight:550}i{width:13px;height:13px;border:1px solid #fff7;border-radius:4px}
+small,footer{color:#afbed5;font-size:13px;word-break:break-word;line-height:1.7}footer{margin-top:16px}
+#warning{color:#ffd8a7}#problem{color:#ffabbf}#meta{color:#a2d5dc;font-size:13px;word-break:break-all}#mix{margin:0}#summary{overflow-wrap:anywhere}
+@media(max-width:830px){main{padding:12px}article{display:block}svg{height:60svh;min-height:280px}aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}aside .span{grid-column:span 2}}
+@media(max-width:480px){aside{display:flex}#cam{width:100%}}
+</style>
+<main>
+<header><h1>底模布线与相机对照</h1><div id="meta"></div><select id="cam" aria-label="正交机位"></select></header>
+<article>
+ <svg id="board" role="img" aria-label="参考图、控制网格和细分轮廓">
+  <image id="base" preserveAspectRatio="none"/><image id="ref" preserveAspectRatio="none"/>
+  <g id="ink">
+   <path id="cage" stroke="#173456" stroke-width=".9"/>
+   <path id="surface" stroke="#00a598" stroke-width="1.9"/>
+   <path id="extra" stroke="#d7246b" stroke-width="1.6"/>
+  </g>
+ </svg>
+ <aside>
+  <div><div class="row"><button id="showbase">底模</button><span id="label"></span><button id="showref">原图</button></div>
+  <input id="mix" aria-label="原图比例" type="range" min="0" max="100" value="100"></div>
+  <div><div class="row"><b>布线</b><span id="percent"></span></div>
+  <input type="range" id="weight" aria-label="线条浓度" min="0" max="100" value="80">
+  <label><i style="background:#173456"></i>Basis 控制笼<input type="checkbox" data-line="cage" checked></label>
+  <label><i style="background:#00a598"></i>求值轮廓<input type="checkbox" data-line="surface" checked></label>
+  <label id="last"><i style="background:#d7246b"></i>附加物件<input type="checkbox" data-line="extra" checked></label></div>
+  <div><div class="row"><button id="out" aria-label="缩小">−</button><button id="home">复位</button><button id="in" aria-label="放大">＋</button></div></div>
+  <small id="summary"></small>
+  <small class="span" id="warning"></small><small id="problem" role="alert"></small>
+  <small class="span">滚轮缩放，拖动画面。读图以相机完整画幅为准。底图间的透明度用来查看走向，逐像素比较要单独读取原图。青色轮廓按采样判断遮挡，不能据此给相似度打分。</small>
+ </aside>
+</article>
+<footer id="record"></footer>
+</main>
+<script type="application/json" id="data">%%CAGE_DATA%%</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),d=JSON.parse($('data').textContent),board=$('board');
+const say=(id,text)=>$(id).textContent=text;
+let active,box,drag;
+say('meta',d.source+'  /  '+d.object+'  /  帧 '+d.frame);
+d.pages.forEach((s,i)=>$('cam').add(new Option(s.camera,i)));
+say('warning',[
+ Object.keys(d.activeKeys).length?'当前有形态键生效。控制笼按 Basis 展示，求值轮廓跟随当前姿势。':'',
+ d.viewportRenderDifferences.length?'视图和渲染修改器状态不同。示意图按视图求值。':''
+].filter(Boolean).join(' '));
+function setBox(){
+ box[0]=Math.max(-box[2]*.45,Math.min(active.w-box[2]*.55,box[0]));
+ box[1]=Math.max(-box[3]*.45,Math.min(active.h-box[3]*.55,box[1]));
+ board.setAttribute('viewBox',box.join(' '))
+}
+function home(){box=[0,0,active.w,active.h];setBox()}
+function tune(){
+ let blend=+$('mix').value;
+ $('base').style.opacity=blend===100?0:1;$('ref').style.opacity=blend/100;
+ say('label',blend+'%');say('percent',$('weight').value+'%');$('ink').style.opacity=+$('weight').value/100;
+ document.querySelectorAll('[data-line]').forEach(c=>$(c.dataset.line).style.display=c.checked?'':'none')
+}
+function show(){
+ say('problem','');active=d.pages[+$('cam').value];
+ for(const id of ['base','ref']){
+  const pic=$(id),p=active[id==='base'?'base':'reference'];
+  pic.onerror=()=>say('problem','找不到 '+p.name+'。请检查与网页的相对路径。');
+  pic.setAttribute('height',active.h);pic.setAttribute('width',active.w);pic.setAttribute('href',p.src)
+ }
+ for(const k of ['cage','surface','extra'])$(k).setAttribute('d',active[k]);
+ $('last').style.display=active.extra?'':'none';
+ say('summary',active.reference.size.join(' × ')+'　'+d.basisVertices+' 个控制点，求值后 '+d.evaluatedVertices+' 点。');
+ say('record','工程 SHA256　'+d.sha256+'　·　'+active.reference.name+'　/　'+active.base.name);
+ home();tune()
+}
+const toPoint=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse());
+function zoom(f,xy={x:box[0]+box[2]/2,y:box[1]+box[3]/2}){
+ const t=Math.max(active.w/20,Math.min(active.w*1.35,box[2]/f))/box[2];
+ box=[xy.x+(box[0]-xy.x)*t,xy.y+(box[1]-xy.y)*t,box[2]*t,box[3]*t];setBox()
+}
+board.onpointerdown=e=>{if(e.isPrimary&&e.button===0){board.setPointerCapture(e.pointerId);drag=toPoint(e)}};
+board.onpointermove=e=>{if(!drag||!board.hasPointerCapture(e.pointerId))return;let p=toPoint(e);box[0]+=drag.x-p.x;box[1]+=drag.y-p.y;setBox()};
+board.onlostpointercapture=()=>drag=null;
+board.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-Math.sign(e.deltaY)*.18),toPoint(e))},{passive:false});
+board.ondblclick=home;$('in').onclick=()=>zoom(1.5);$('out').onclick=()=>zoom(1/1.5);$('home').onclick=home;
+$('cam').onchange=show;$('showref').onclick=()=>{$('mix').value=100;tune()};$('showbase').onclick=()=>{$('mix').value=0;tune()};
+document.querySelectorAll('input').forEach(t=>t.oninput=tune);show()
+</script>
+</html>

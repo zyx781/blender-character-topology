@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src data:;style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>原稿选点 · 三面核对</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1500px;background:#11242c;color:#ecf2f3;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;padding:2.3vw}
+h1{font-size:26px;font-weight:600;margin:0} small,p{color:#bfd1d5}p{margin:8px 0 14px} header,nav,section,.tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}section{margin:18px 0;align-items:flex-start} nav{padding:10px 0} select,button{color:inherit;font:inherit;background:#243e48;border:1px solid #506771;padding:6px 12px;border-radius:6px;cursor:pointer}select{max-width:90vw}button:disabled{opacity:.48;cursor:default}button[aria-pressed=true],.primary{background:#87e0ce;color:#123645;border-color:#87e0ce}button:focus-visible,select:focus-visible{outline:3px solid #ffcc7c}input{accent-color:#87e0ce;vertical-align:middle}figure{flex:1;min-width:min(235px,95%);margin:0;}canvas{display:block;background:#fff;width:100%;border-radius:6px}figcaption{margin:0 0 7px;color:#d3dee0}#details{color:#ffda97}#choices button{min-width:108px;text-align:left}#choices{align-items:stretch}#choices button span{font-size:12px}#msg{min-height:1.8em;color:#9af7df}strong{color:#a6efdb}label{display:flex;gap:4px;align-items:center}.grid{border-top:1px solid #49636b;margin-top:16px;padding-top:10px}#result{margin-left:auto}
+</style>
+<header><h1>原稿选点 · 三面核对</h1><small id="summary"></small></header>
+<p>先认准解剖位置，再决定顶点。橙色十字是原稿标记，蓝圈是同一个三维顶点，青线是此物件的可见边片段。未标注的视图仅供检查前后深度。</p>
+<nav><button id="prev">上一个</button><select id="sel" aria-label="标记"></select><button id="next">下一个</button><label>查看范围<input id="radius" aria-label="查看范围" type="range" min="8" max="58" step="1" value="29"></label><label><input id="wire" type="checkbox" checked>布线</label><label><input id="art" type="checkbox" checked>原图</label></nav>
+<div id="details"></div><section id="plots"></section>
+<div id="reading"></div><nav id="choices"></nav>
+<nav><button id="base">上一组</button><span id="count"></span><button id="more">下一组</button><label>顶点号<input id="seek" type="number" min="0" step="1" style="font:inherit;width:99px"></label><button id="jump">查找</button></nav>
+<nav class="grid"><button id="accept" class="primary">确认此点</button><button id="clear">取消此点</button><button id="result" disabled>保存标注 JSON</button></nav>
+<div id="msg" role="status"></div>
+<p>候选按朝向相机的遮挡视图数、投影均方根偏差排序。遮挡仅查本物件，掠射边和穿过衣物的点须回 Blender 检查。有遮挡的控制点不允许直接修形。可翻页或按顶点号复核搜索范围内其他候选。预选只用于查看。确认后才写入新标注，不会更改模型。找不到同名点时，请在 Blender 手工找点并修订副本。不要为了缩小偏差改选别处。</p>
+<img id="sheet" hidden alt="" src="data:image/png;base64,@@SHEET@@">
+<script type="application/json" id="data">@@DATA@@</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),meta=JSON.parse($('data').textContent),{src,reports,edges}=meta,img=$('sheet');
+const keys=['front','side','back'],labels={front:'正面',side:'侧面',back:'背面'},kinds={fit:'控制点',estimate:'估计点',check:'复查点'};
+const warns={AMBIGUOUS:'附近有多个可能点',UNOBSERVED_AXIS:'未观测的坐标轴',CONFLICT:'各视图标注矛盾，需先复核',POSSIBLE_OCCLUSION:'候选可能被遮挡',NO_CANDIDATE:'搜索范围内没有顶点'};
+const chosen=new Map(),plots={},captions={};
+let index=0,pick=0;
+const perPage=12;
+for(const r of reports)r.candidates.push(...r.alternatives);
+for(const k of keys){
+ const f=document.createElement('figure'),c=document.createElement('canvas'),cap=document.createElement('figcaption');
+ c.width=c.height=700;c.setAttribute('aria-label',labels[k]);f.append(cap,c);$('plots').append(f);plots[k]=c;captions[k]=cap;
+}
+function draw(){
+ const r=reports[index],m=src.landmarks[r.index],q=r.candidates[pick],rad=+$('radius').value;
+ for(const k of keys){
+  const canvas=plots[k],ctx=canvas.getContext('2d'),w=canvas.width,f=w/(2*rad),goal=m.pixels[k],pt=q?.projected[k];
+  const center=goal||pt||[src.centers[keys.indexOf(k)],src.baseline];
+  const x0=center[0]-rad,y0=center[1]-rad;
+  const x=u=>(u-x0)*f,y=v=>(v-y0)*f;
+  ctx.fillStyle='#f5f5f4';ctx.fillRect(0,0,w,w);
+  if($('art').checked&&img.complete&&img.naturalWidth)ctx.drawImage(img,-x0*f,-y0*f,img.naturalWidth*f,img.naturalHeight*f);
+  if($('wire').checked){
+   ctx.beginPath();
+   for(const [u,v,U,V] of edges[k]){
+    if(Math.min(u,U)>x0+2*rad||Math.max(u,U)<x0||Math.min(v,V)>y0+2*rad||Math.max(v,V)<y0)continue;
+    ctx.moveTo(x(u),y(v));ctx.lineTo(x(U),y(V));
+   }
+   ctx.lineWidth=1.65;ctx.strokeStyle='rgba(0,137,130,.63)';ctx.stroke();
+  }
+  if(goal){
+   const a=x(goal[0]),b=y(goal[1]);
+   ctx.lineWidth=4;ctx.strokeStyle='#e76a16';ctx.beginPath();ctx.moveTo(a-16,b);ctx.lineTo(a+16,b);ctx.moveTo(a,b-16);ctx.lineTo(a,b+16);ctx.stroke();
+   ctx.lineWidth=2;ctx.setLineDash([7,5]);ctx.beginPath();ctx.arc(a,b,f*(m.tolerance_px||src.tolerance_px),0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+  }
+  if(pt){ctx.beginPath();ctx.arc(x(pt[0]),y(pt[1]),11,0,Math.PI*2);ctx.lineWidth=7;ctx.strokeStyle='#fff';ctx.stroke();ctx.lineWidth=4;ctx.strokeStyle='#1454ef';ctx.stroke()}
+  const hit=q?.hit_toward_camera_mm[k];
+  captions[k].textContent=labels[k]+'　'+(goal&&q?q.error_px[k].toFixed(2)+' px':goal?'待选':'未标注')+(hit!==undefined?' · 遮挡待核实':'');
+ }
+}
+function show(){
+ const row=reports[index],q=row.candidates[pick],active=chosen.get(index);
+ $('sel').replaceChildren(...reports.map((r,i)=>new Option((chosen.has(i)?'✓ ':'')+r.name+' · '+kinds[r.role],String(i))));
+ $('sel').value=String(index);$('prev').disabled=index===0;$('next').disabled=index===reports.length-1;
+ $('summary').textContent=src.mesh+'　'+chosen.size+' / '+reports.length+' 已确认';
+ $('details').textContent=row.flags.map(k=>warns[k]+(k==='UNOBSERVED_AXIS'?' '+row.unobserved:'')).join('　')||'请核对解剖位置';
+ $('reading').textContent=q?'顶点 '+q.vertex+'　位置（毫米） '+q.xyz_mm.map(t=>t.toFixed(2)).join('，')+'　当前标记 '+(active===undefined?'待确认':'已选 '+active):'请手工核对。';
+ const start=perPage*Math.floor(pick/perPage),n=row.candidates.length;
+ $('count').textContent=n?(start+1)+'–'+Math.min(start+perPage,n)+' / '+n+'　范围内共 '+row.in_radius+' 点':'没有候选';
+ $('base').disabled=start===0;$('more').disabled=start+perPage>=n;
+ $('choices').replaceChildren(...row.candidates.slice(start,start+perPage).map((c,offset)=>{
+   const j=start+offset;
+   const btn=document.createElement('button'),t=document.createElement('span');
+   btn.setAttribute('aria-pressed',String(j===pick));btn.append((active===c.vertex?'✓ ':'')+'#'+c.vertex,document.createElement('br'));
+   t.textContent=c.rms_px.toFixed(2)+' px'+(Object.keys(c.hit_toward_camera_mm).length?' · 遮挡':'');btn.append(t);
+   btn.onclick=()=>{pick=j;$('msg').textContent='';show()};return btn;
+ }));
+ $('result').disabled=chosen.size!==reports.length;
+ $('seek').value=q?.vertex??'';
+ $('accept').disabled=!q||row.flags.includes('CONFLICT')||(row.role==='fit'&&Object.keys(q.hit_toward_camera_mm).length>0);$('clear').disabled=active===undefined;
+ draw()
+}
+function go(i){index=i;pick=Math.max(0,reports[i].candidates.findIndex(c=>c.vertex===chosen.get(i)));$('msg').textContent='';show()}
+$('base').onclick=()=>{pick=perPage*(Math.floor(pick/perPage)-1);show()};
+$('more').onclick=()=>{pick=perPage*(Math.floor(pick/perPage)+1);show()};
+$('jump').onclick=()=>{
+ const id=$('seek').valueAsNumber,i=reports[index].candidates.findIndex(c=>c.vertex===id);
+ if(i<0){$('msg').textContent='当前搜索结果无此点，请回模型复核';return}
+ pick=i;$('msg').textContent='';show()
+};
+$('accept').onclick=()=>{
+ const c=reports[index].candidates[pick];if(!c)return;
+ for(const [i,j] of chosen)if(j===c.vertex&&i!==index){$('msg').textContent='该顶点已经用于 '+reports[i].name;return}
+ chosen.set(index,c.vertex);$('msg').textContent='已确认 '+reports[index].name+'　#'+c.vertex;show()
+};
+$('clear').onclick=()=>{chosen.delete(index);$('msg').textContent='已取消';show()};
+$('sel').onchange=e=>go(+e.target.value);$('prev').onclick=()=>go(index-1);$('next').onclick=()=>go(index+1);
+$('radius').oninput=draw;$('art').onchange=draw;$('wire').onchange=draw;
+$('result').onclick=()=>{
+ if(chosen.size!==reports.length)return;
+ const a=JSON.parse(JSON.stringify(src));for(const [i,id] of chosen)a.landmarks[reports[i].index].vertices=[id];
+ const blob=new Blob([JSON.stringify(a,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob);
+ const link=document.createElement('a');link.href=url;link.download='reviewed-landmarks.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
+};
+img.onload=draw;show();
+</script></html>

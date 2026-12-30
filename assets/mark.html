@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'">
+<title>三视图标注 · 连续人物建模</title>
+<style>
+:root{font:14px/1.55 "Microsoft YaHei UI",sans-serif;color:#1a3049;background:#eef2f6;--ink:#172e49;--green:#107467;--gray:#526a84;--line:#d8e2e9}
+*{box-sizing:border-box}body{margin:0}header,main{max-width:1840px;margin:auto;padding:22px 30px}header,.line,.options,nav{display:flex;gap:10px;flex-wrap:wrap;align-items:center}header{justify-content:space-between;padding-bottom:15px}
+h1,h2,p{margin:0}h1{font-size:24px}h2{font-size:18px}small,p{color:var(--gray)}
+.flag{font-size:12px;letter-spacing:2px;font-weight:700;color:var(--green)}
+button,input,select,.pick{font:inherit}button,.pick{cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:8px 14px;color:var(--ink);background:white;font-weight:600}button:disabled{cursor:default;opacity:.42}.primary,.pick{background:var(--ink);color:white;border-color:var(--ink)}
+button:hover:not(:disabled),.pick:hover{background:#147c71;border-color:#147c71;color:white}
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start;padding-top:0}
+.stage,aside{border:1px solid var(--line);border-radius:15px;overflow:hidden;background:white}
+nav{padding:10px 14px;justify-content:space-between;border-bottom:1px solid var(--line)}
+nav button{padding:5px 11px}
+#viewport{background:#e4eaf0;overflow:auto;max-height:calc(100vh - 236px);min-height:310px}
+#paper{position:relative;margin:auto;user-select:none;touch-action:manipulation;cursor:crosshair;background:white}
+#art{width:100%;height:auto;display:block;pointer-events:none}#overlay{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#overlay i{position:absolute;background:#00776c;border:1px solid white;box-shadow:0 0 0 1px #05655f9c;width:9px;height:9px;transform:translate(-50%,-50%);border-radius:50%}
+#overlay i.selected{background:#ed5422;box-shadow:0 0 0 1px #a93c1a}
+#overlay em,#overlay b{display:block;position:absolute;inset:0 auto 0 auto;border-left:1px dashed #ee6d338a}
+#overlay b{inset:auto 0 auto 0;border-top:1px dashed #038b8aa0;border-left:0}
+#overlay .cross{border-color:#d74717;opacity:.88}
+#start{padding:55px 25px;min-height:385px;text-align:center;background:#fafcfd}
+.startdraw{width:min(440px,86%);margin:0 auto 20px}#start p{margin:10px auto 22px;max-width:500px}
+.under{padding:12px 15px;background:white;display:flex;gap:14px;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--line)}
+aside{padding:16px}aside .line{align-items:start;flex-wrap:nowrap}aside label{display:block;flex:1;color:var(--gray);min-width:0}
+input:not([type=file]),select{width:100%;margin-top:5px;border:1px solid #c7d3df;border-radius:7px;height:35px;padding:3px 8px;color:var(--ink);background:white}
+progress{width:100%;height:8px;accent-color:var(--green)}.step{background:#edf7f6;border-radius:10px;margin:14px 0;padding:12px}.step p{min-height:44px;margin-top:4px}.step small{font-weight:bold;color:var(--green)}
+#jump{margin:3px 0 12px}#save{background:#107467;border-color:#107467}
+#save:hover{background:#0b5b51}#save,aside>button{margin:10px 0 0;width:100%}
+#msg{font-size:13px;margin-top:12px;white-space:pre-line;overflow-wrap:anywhere}
+#msg.error{color:#b43816}
+details{margin-top:11px;font-size:13px;color:#526981}summary{cursor:pointer;font-weight:600}
+ol{padding-left:20px}li{margin-bottom:8px}
+kbd{background:#e4ebf2;padding:0 4px;border-radius:4px}#filetext{max-width:61%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+@media(max-width:950px){main{grid-template-columns:1fr}header,main{padding:13px}main{padding-top:0}#viewport{max-height:65vh;min-height:160px}.step p{min-height:0}aside{order:2}}
+</style>
+<header><div><div class="flag">角色造型　/　01　校准</div><h1>三视图标注</h1></div>
+<div class="options"><small>本地处理，原图不会上传</small><label class="pick" for="file" tabindex="0">选择 PNG 原画</label><input type="file" id="file" accept="image/png" hidden></div></header>
+<main>
+<div class="stage">
+<nav><strong id="filetext">正面　/　朝左侧面　/　背面</strong><div class="line">
+<button id="out" aria-label="缩小">−</button><button id="fit" title="恢复适合宽度">100%</button><button id="in" aria-label="放大">＋</button><button id="lines" aria-pressed="true">辅助线</button></div></nav>
+<div id="viewport"><div id="start">
+<svg class="startdraw" viewBox="0 0 480 196" fill="none" aria-hidden="true">
+<defs><g id="figure" stroke="#385475" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"><circle cx="0" cy="24" r="11"/><path d="M0 42L0 91M-22 49L22 49M-22 49L-32 78L-43 108M22 49L32 78L43 108M-12 95L12 95M-12 95L-15 137L-18 181M12 95L15 137L18 181"/><path stroke="#148575" stroke-width="11" d="M-22 49h0M-32 78h0M-43 108h0M-12 95h0M-15 137h0M-18 181h0"/></g></defs>
+<path stroke="#92adb7" stroke-dasharray="5,5" d="M1 13H479M1 49H479M1 95H479M1 137H479M1 185H479"/>
+<use href="#figure" x="84"/><use href="#figure" transform="translate(396 0) scale(-1 1)"/>
+<g stroke="#385475" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"><circle cx="237" cy="24" r="11"/><path d="M228 24L222 27M241 42L237 94L233 137L241 181H226M242 49L246 78L239 108"/><path stroke="#148575" stroke-width="11" d="M242 49h0M246 78h0M239 108h0M237 95h0M233 137h0M241 181h0"/></g>
+</svg>
+<h2>先准备一张等比例的三视图</h2>
+<p>正面和背面重心居中，双臂自然下斜，脚底在同一水平线。侧面朝左。请保留手脚、发顶和外轮廓，不要画武器或透视。</p>
+<label class="pick" for="file" tabindex="0">选择本地三视图</label></div>
+<div id="paper" hidden><img id="art" alt="标注原图" draggable="false"><div id="overlay"></div></div></div>
+<div class="under"><span id="position">支持拖入原图</span><small>标记角色本人的右侧　·　正面画面左边，背面画面右边</small></div></div>
+<aside>
+<div class="line"><label style="flex:1.5">人物名<input type="text" value="新角色" maxlength="14" id="character"></label><label>身高（厘米）<input id="height" type="number" min="140" max="211" step=".1" value="176"></label></div>
+<div class="step" aria-live="polite"><small id="step"></small><progress id="prog" max="25" value="0"></progress><h2 id="title"></h2><p id="guide"></p></div>
+<label for="jump">当前标记</label><select id="jump"></select>
+<div class="line"><button id="undo" disabled>撤销</button><button id="redo" disabled>重做</button><button id="reset" disabled>清空</button></div>
+<button id="save" class="primary" disabled>保存标注 JSON</button><button id="restore">载入已有标注</button><input type="file" id="data" accept=".json,application/json" hidden>
+<p id="msg" role="status">标好 25 个点即可导出。新稿只会调整身材，发型与服饰由建模模板提供。</p>
+<details><summary>操作说明</summary><ol>
+<li>角色名和身高随稿保存。颅顶位于头发内部，忽略呆毛、头饰和高马尾。</li>
+<li>把肩、肘和膝的点落在关节中心。正背宽度和三面高度相差过大时，先检查原画与标注。</li>
+<li>点错可按 <kbd>Ctrl+Z</kbd>，或从列表选择任一点重标。放大后滚动画布查看局部。</li>
+<li>输出 JSON 和 PNG 一起保留。建模台中选择标注文件，原图不同名或不同目录时再指定 PNG。</li>
+</ol></details>
+</aside></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const labels=['正面','侧面','背面'], keys=['shoulder','elbow','wrist','hip','knee','ankle'], jnames=['肩关节','肘关节','手腕','髋关节','膝关节','脚踝'];
+const steps=[
+ ['正面 · 脚底中点','在两只鞋底正中间，点地面与人物中线的交点。',0],
+ ['侧面 · 脚踝下方','在侧视脚踝正下方点地面，作为侧面深度的基准。',1],
+ ['背面 · 脚底中点','在两只鞋底正中间，点地面与背面中线的交点。',2],
+ ['正面 · 颅顶','估计头骨顶部的高度，不计蓬发、呆毛、马尾和头饰。',0],
+ ['正面 · 眼线','点双眼中心连线的中点。',0],
+ ['正面 · 下巴','点下巴轮廓最低处。',0],
+ ['正面 · 腰部左缘','在画面左侧点腰带高度的腰身外缘，忽略腰包和飘带。',0]
+];
+const detail=['上臂接入躯干的位置，略低于肩峰。','在上臂和前臂交界处，点肘的旋转中心。','在掌根与小臂交界处点手腕中心。','估计大腿最上端的旋转中心，通常略高于裆线。','在膝盖中央点膝关节。','定位踝骨中心，避开鞋跟和靴口。'];
+keys.forEach((key,j)=>labels.forEach((label,v)=>steps.push([label+' · '+jnames[j],['点画面左侧。','点侧面。','点画面右侧。'][v]+detail[j],v])));
+let data=Array(25).fill(null),at=0,undo=[],redo=[],w=0,h=0,zoom=1,show=true,hash='',name='',url='',active=0;
+const median=t=>[...t].sort((a,b)=>a-b)[1], range=t=>Math.max(...t)-Math.min(...t);
+const message=(s,err=false)=>{$('msg').textContent=s;$('msg').className=err?'error':''};
+function state(){return {data:data.slice(),at}}
+function apply(s){at=s.at;data=s.data.slice();draw()}
+function remember(){undo.push(state());if(undo.length>180)undo.shift();redo=[]}
+function project(){
+ const who=$('character').value.trim(),cm=Number($('height').value);
+ if(!who||new TextEncoder().encode(who).length>44)throw Error('请填写 14 个汉字以内的角色名。');
+ if(!(cm>=140&&cm<=211))throw Error('身高范围为 140 至 211 厘米。');
+ if(!hash||data.some(x=>!x))throw Error('还有未标出的点。');
+ const centers=data.slice(0,3).map(x=>x[0]),feet=data.slice(0,3).map(x=>x[1]);
+ const skull=data[3][1],baseline=median(feet),span=baseline-skull;
+ const [a,b,c]=centers;
+ if(!(a<b&&b<c&&span>.45*h))throw Error('检查三个中心、颅顶和地面位置。');
+ if(range(feet)>.014*span)throw Error('三面脚底高差过大。请复核第 1 到 3 点。');
+ const joints={},observations={},lines={eye:data[4][1],chin:data[5][1],belt:data[6][1]};
+ const half=a-data[6][0];
+ if(half<.026*span||half>.149*span)throw Error('请在正面画面偏左的腰身边缘点第 7 点。');
+ keys.forEach((k,j)=>{
+   const t=data.slice(7+j*3,10+j*3),[xf,xp,xb]=t.map(x=>x[0]),ys=t.map(x=>x[1]);
+   if(!(xf<a&&xp>a&&xp<c&&xb>c))throw Error(jnames[j]+' 的左右方向有误。正视画面左边，背视画面右边。');
+   if(Math.abs(a-xf-xb+c)>.022*span)throw Error(jnames[j]+' 与正背中线的距离差太大。请先检查原画。');
+   if(range(ys)>.028*span)throw Error(jnames[j]+' 的三面高度差太大。请复核辅助线。');
+   observations[k]=t;joints[k]=[xf,xp,xb,median(ys)]
+ });
+ const [sh,el,wr,hp,kn,an]=keys.map(k=>joints[k][3]);
+ if(!(skull<lines.eye&&lines.eye<lines.chin&&lines.chin<sh&&sh<el&&el<wr&&sh<lines.belt&&lines.belt<hp&&hp<kn&&kn<an&&an<baseline))throw Error('请复核头、手臂、腰和腿部的标注顺序。');
+ return {version:1,character:who,sha256:hash,page:[w,h],centers,baseline,skull,nominal_cm:cm,lines,joints,observations,front_halfwidths:{waist:half},clicks:data}
+}
+function draw(){
+ const count=data.filter(Boolean).length,done=count===steps.length;
+ $('jump').replaceChildren(...steps.map(([s],i)=>new Option((data[i]?'✓ ':'')+String(i+1).padStart(2,'0')+'　'+s,i)));
+ $('jump').value=at;$('step').textContent=count+' / 25　'+(done?'校对':'依次点击');$('prog').value=count;
+ $('title').textContent=steps[at][0];$('guide').textContent=steps[at][1];
+ $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('reset').disabled=!count;
+ $('save').disabled=true;
+ if(!hash)return;
+ const vp=$('viewport'), height=parseFloat(getComputedStyle(vp).maxHeight);
+ const fitWidth=Math.min(vp.parentElement.clientWidth,(Math.max(height,parseFloat(getComputedStyle(vp).minHeight))-2)*w/h);
+ $('paper').style.width=Math.floor(fitWidth*zoom)+'px';$('fit').textContent=Math.round(zoom*100)+'%';
+ $('overlay').replaceChildren();
+ function mark(kind,x,y,cls){
+   const el=document.createElement(kind);
+   if(x!==null)el.style.left=x/w*100+'%';
+   if(y!==null)el.style.top=y/h*100+'%';
+   el.className=cls||'';$('overlay').append(el)
+ }
+ if(show){
+   data.slice(0,3).forEach(p=>{if(p)mark('em',p[0],null)});
+   const axis=new Set();
+   data.forEach((p,i)=>{if(p&&(i<7||((i-7)%3===0)))axis.add(p[1])});axis.forEach(y=>mark('b',null,y));
+   if(at>=7&&data[7+Math.floor((at-7)/3)*3])mark('b',null,data[7+Math.floor((at-7)/3)*3][1],'cross')
+ }
+ data.forEach((p,i)=>{if(p)mark('i',...p,i===at?'selected':'')});
+ if(done){try{project();$('save').disabled=false;message('标注完整。导出 JSON 后请和原 PNG 一起保留。选择列表中的项目可重标。')}catch(ex){message(ex.message,true)}}
+ else message('放大检查指向位置。点错可撤销，或在列表中选择需要补标的关节。')
+}
+function xy(e){
+ const rect=$('paper').getBoundingClientRect();
+ return [Math.max(0,Math.min(w-1,Math.round((e.clientX-rect.x)*w/rect.width))),Math.max(0,Math.min(h-1,Math.round((e.clientY-rect.y)*h/rect.height)))]
+}
+$('paper').onpointermove=e=>{$('position').textContent='X '+xy(e).join('　Y ')+' px'};
+$('paper').onclick=e=>{
+ if(!hash)return;
+ const old=at;
+ remember();data[old]=xy(e);
+ const next=data.findIndex((p,i)=>!p&&i>old);
+ at=next>=0?next:data.some(p=>!p)?data.findIndex(p=>!p):old;
+ draw();
+};
+$('jump').onchange=e=>{at=Number(e.target.value);draw()};
+$('undo').onclick=()=>{if(undo.length){redo.push(state());apply(undo.pop())}};
+$('redo').onclick=()=>{if(redo.length){undo.push(state());apply(redo.pop())}};
+$('reset').onclick=()=>{remember();data=Array(25).fill(null);at=0;draw()};
+$('lines').onclick=()=>{show=!show;$('lines').setAttribute('aria-pressed',String(show));draw()};
+$('in').onclick=()=>{zoom=Math.min(4,zoom+.5);draw()};$('out').onclick=()=>{zoom=Math.max(1,zoom-.5);draw()};$('fit').onclick=()=>{zoom=1;draw()};
+$('height').oninput=$('character').oninput=draw;
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='INPUT')return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click()}
+ if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('pick')){e.preventDefault();$('file').click()}
+});
+async function loadImage(file){
+ if(!file)return;
+ const token=++active;
+ try{
+   if(file.size>64*1024*1024)throw Error('请选择不超过 64 MB 的 PNG。');
+   const raw=await file.arrayBuffer(),view=new DataView(raw);
+   if(view.byteLength<24||view.getUint32(0)!==0x89504e47||view.getUint32(4)!==0x0d0a1a0a)throw Error('需要 PNG 原画。');
+   const W=view.getUint32(16),H=view.getUint32(20);
+   if(H<256||H>8192||W>12288||W*H>36000000)throw Error('请使用高 256 到 8192 像素、总像素不超过 3600 万的图片。');
+   const code=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw))).map(i=>i.toString(16).padStart(2,'0')).join('');
+   const temp=URL.createObjectURL(new Blob([raw],{type:'image/png'})),probe=new Image();
+   probe.src=temp;await probe.decode();if(token!==active){URL.revokeObjectURL(temp);return}
+   if(url)URL.revokeObjectURL(url);url=temp;$('art').src=url;
+   w=W;h=H;hash=code;name=file.name.replace(/\.png$/i,'');$('filetext').textContent=file.name+' · '+w+' × '+h;
+   $('character').value=name.replace(/[-_]?三视图$/,'').slice(0,14)||'新角色';
+   $('start').hidden=true;$('paper').hidden=false;
+   data=Array(25).fill(null);at=0;undo=[];redo=[];zoom=1;draw()
+ }catch(ex){message(ex.message,true)}
+}
+$('file').onchange=e=>{loadImage(e.target.files[0]);e.target.value=''};
+window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();loadImage(e.dataTransfer.files[0])};
+$('restore').onclick=()=>{if(hash)$('data').click();else message('需要先选择标注对应的 PNG。',true)};
+$('data').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{
+   if(f.size>1048576)throw Error('请选择小于 1 MB 的标注文件。');
+   const d=JSON.parse((await f.text()).replace(/^\uFEFF/,''));
+   if(d.sha256.toLowerCase()!==hash)throw Error('标注与这张原图不匹配，请找回原件。');
+   let points=d.clicks;
+   if(!points){
+     const c=d.centers[0];
+     points=d.centers.map(x=>[x,d.baseline]);
+     points.push([c,d.skull],[c,d.lines.eye],[c,d.lines.chin],[c-d.front_halfwidths.waist,d.lines.belt]);
+     keys.forEach(k=>{const q=d.joints[k];q.slice(0,3).forEach(x=>points.push([x,q[3]]))})
+   }
+   if(points.length!==25||points.some(v=>v.length!==2||!v.every(Number.isFinite)||v[0]<0||v[1]<0||v[0]>=w||v[1]>=h))throw Error('标注坐标无效。');
+   remember();data=points;at=0;$('character').value=d.character;$('height').value=d.nominal_cm;draw()
+ }catch(ex){message(ex.message,true)}
+};
+$('save').onclick=()=>{
+ try{
+  const blob=new Blob([JSON.stringify(project(),null,2)],{type:'application/json'});
+  const a=document.createElement('a');const link=URL.createObjectURL(blob);
+  a.href=link;a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(link),2000);
+  message('已请求保存 '+name+'.json。请在建模台载入标注和原图。')
+ }catch(ex){message(ex.message,true)}
+};
+window.addEventListener('resize',draw);
+draw();
+</script></html>

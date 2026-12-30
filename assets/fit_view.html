@@ -1,0 +1,83 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>__TITLE__ · 人体对稿</title>
+<style>
+*{box-sizing:border-box}body{background:#e9eeec;color:#182e35;margin:0;font:15px/1.6 "Microsoft YaHei",sans-serif}
+main{max-width:1200px;margin:auto;padding:18px;display:grid;grid-template-columns:minmax(0,1fr) 395px;gap:18px}
+article,aside{background:white;border-radius:14px;padding:20px}article{display:flex;align-items:center;flex-direction:column}
+aside{align-self:start}h1{font-size:24px;margin:0 0 10px}small,p{color:#51666c;font-size:13px}p{margin:9px 0}
+nav{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}button{cursor:pointer;color:#245967;border:0;font:inherit;background:#eef4f4;border-radius:7px;padding:6px 15px}button.on{background:#164854;color:white}
+canvas{width:100%;height:min(79vh,940px);object-fit:contain;display:block}label{display:flex;align-items:center;gap:8px;padding:4px 0}
+input{accent-color:#116e77}input[type=range]{flex:1}table{font-size:14px;border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{padding:5px 3px;border-bottom:1px solid #e4ebeb;text-align:right}td:first-child,th:first-child{text-align:left}
+.box{margin:12px 0;padding:12px;background:#f1f6f5;border-radius:8px}strong{font-size:22px;color:#104f55}b{font-weight:600}
+@media(max-width:800px){main{display:block;padding:7px}aside{margin-top:8px}article,aside{padding:12px}canvas{height:64vh}}
+</style>
+<main><article><nav><button class="on">正面</button><button>侧面</button><button>背面</button><button>肩颈</button><button>髋膝</button></nav>
+<canvas id="view"></canvas><nav><b style="color:#b1450a">● 原画标注</b>　<b style="color:#00609a">● 身体估点</b>　<b id="key" style="color:#007a55">┄ 同向手臂</b></nav></article>
+<aside><small>01　/　连续底网　·　正交复核</small><h1>__TITLE__ · 人体对稿</h1>
+<label>原画<input type="range" id="art" min="0" max="100" value="62"></label>
+<label>底网<input type="range" id="skin" min="0" max="100" value="59"></label>
+<label><input id="wire" type="checkbox">显示控制网布线</label>
+<label><input id="joints" type="checkbox" checked>显示肩肘腕、髋膝踝</label>
+<label><input id="rotate" type="checkbox" checked>正面模拟原画臂姿，仅旋转参考线</label>
+<div class="box">正面腕点距离　·　原姿势 → 沿原画方向<br><strong id="diff"></strong><p>固定裸模肩点，保持两段投影长度，分别转动上臂与前臂参考线。绿线末端是预计腕点，网格没有变形。</p></div>
+<table id="numbers"></table>
+<p id="note"></p><p>角度从竖直向下量起，长度单位为厘米。正面取双侧平均，原画只取标注侧。侧视按踝对齐。衣物遮挡、鞋底和视角会影响判断，数值仅供复核。</p>
+<p id="low"></p>
+</aside></main>
+<script>(()=>{
+const data=__FIT_DATA__,r=data.r,el=id=>document.getElementById(id),sc=data.scale,B=data.baseline,H=B-data.skull,C=data.centers;
+const fmt=v=>v.toFixed(1),delta=r.wrist_distance_before_after_cm;
+el('diff').textContent=delta.map(fmt).join(' → ')+' cm';
+const ra=r.reference_angle_deg_upper_lower_cm,ma=r.model_angle_deg_upper_lower_cm;
+const rows=['肩至腕偏角 °','上臂投影长','前臂投影长'].map((k,i)=>[k,ra[i],ma[i]]);
+for(const [i,k] of [[0,'肩点高度'],[3,'髋点高度'],[4,'膝点高度'],[5,'踝点高度'],[5,'双踝间距']]){
+ let f=q=>k.includes('间距')?2*Math.abs(q[i][0]):q[i][1];rows.push([k,f(r.reference_front_cm),f(r.model_front_cm)])}
+el('numbers').innerHTML='<tr><th>正面估算</th><th>原画</th><th>裸模</th></tr>'+rows.map(([k,a,b])=>'<tr><td>'+k+'</td><td>'+fmt(a)+'</td><td>'+fmt(b)+'</td></tr>').join('');
+el('note').textContent='标注身高 '+r.sheet_nominal_cm+' cm，统一按 '+fmt(r.model_height_cm)+' cm 对齐颅顶与足底。';
+if(r.low)el('low').textContent='低模 '+r.low.triangles+' 三角面。母版控制点到低模最近表面的单向距离，95 分位为 '+r.low.control_to_low_mm_p95_max[0].toFixed(2)+' mm。此项只检查静态简化。';
+const canvas=el('view'),ctx=canvas.getContext('2d'),bg=new Image(),layer=document.createElement('canvas');
+let mode=0,v=0,cx=0,top=0,w=0,h=0;
+function project(p){return [cx+[p[0],p[1],-p[0]][v],B-p[2],[ -p[1],p[0],p[1] ][v]]}
+function build(){
+ v=mode>2?0:mode;cx=C[v];top=mode==3?data.skull+.067*H:mode==4?data.skull+.38*H:0;
+ w=H*[.703,.405,.703,.571,.44][mode];h=mode==3?.29*H:mode==4?.47*H:data.page[1];
+ const scale=1500/h;
+ canvas.width=layer.width=Math.round(w*scale);canvas.height=layer.height=1500;
+ const g=layer.getContext('2d');g.scale(scale,scale);g.translate(w/2-cx,-top);
+ const p=data.p.map(project),depth=f=>f.reduce((a,i)=>a+p[i][2],0)/f.length;
+ const faces=data.f.map(f=>[f,depth(f)]).sort((a,b)=>a[1]-b[1]);
+ g.lineJoin='round';g.lineWidth=.65/scale;
+ for(const [f] of faces){
+  const [a,b,c]=f.map(i=>p[i]),u=b.map((x,i)=>x-a[i]),t=c.map((x,i)=>x-a[i]);
+  let x=u[1]*t[2]-u[2]*t[1],y=u[2]*t[0]-u[0]*t[2],z=u[0]*t[1]-u[1]*t[0];
+  let lum=37+32*((.4*x+.55*y-.72*z)/(Math.hypot(x,y,z)||1));
+  g.beginPath();for(const i of f)g.lineTo(p[i][0],p[i][1]);g.closePath();
+  g.fillStyle='hsl(195 33% '+Math.max(18,lum)+'%)';g.strokeStyle=el('wire').checked?'#072431':g.fillStyle;g.fill();g.stroke()
+ }
+ draw()
+}
+function chain(pts,color,dash=false){
+ ctx.beginPath();for(const a of pts)ctx.lineTo(...a);ctx.setLineDash(dash?[6,4]:[]);
+ ctx.strokeStyle='#ffffffca';ctx.lineWidth=5;ctx.stroke();ctx.lineWidth=2.9;ctx.strokeStyle=color;ctx.stroke();ctx.setLineDash([]);
+ for(let [x,y] of pts){ctx.beginPath();ctx.arc(x,y,4.9,0,7);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=1.7;ctx.stroke()}
+}
+function draw(){
+ ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.globalAlpha=el('art').value/100;ctx.save();if(data.cuts){let cuts=[0,...data.cuts,data.page[0]];ctx.beginPath();ctx.rect((cuts[v]-cx+w/2)*canvas.width/w,0,(cuts[v+1]-cuts[v])*canvas.width/w,canvas.height);ctx.clip()}ctx.drawImage(bg,cx-w/2,top,w,h,0,0,canvas.width,canvas.height);ctx.restore();
+ ctx.globalAlpha=el('skin').value/100;ctx.drawImage(layer,0,0);ctx.globalAlpha=1;
+ ctx.scale(1500/h,1500/h);ctx.translate(w/2-cx,-top);
+ el('rotate').disabled=v!=0||mode==4;let show=v==0&&mode!=4&&el('rotate').checked;el('key').hidden=!show;
+ if(el('joints').checked){
+  const m=['shoulder','elbow','wrist','hip','knee','ankle'].map(k=>[data.joints[k][v],data.joints[k][3]]);
+  for(let q of [m,...r.R_L_model_xyz_cm.map(side=>side.map(pt=>project(pt.map(x=>x/sc)).slice(0,2)))]){
+    for(let i of [0,3])chain(q.slice(i,i+3),q===m?'#ce5008':'#0066ae')
+  }
+ }
+ if(show)chain(r.rotated_front_cm.map(([x,y])=>[cx+x/sc,B-y/sc]),'#008a5c',true)
+}
+const buttons=[...document.querySelectorAll('button')];
+buttons.forEach((b,i)=>b.onclick=()=>{mode=i;buttons.forEach(a=>a.classList.toggle('on',a===b));build()});
+for(const input of document.querySelectorAll('input'))input.oninput=input.id=='wire'?build:draw;
+bg.onload=build;bg.src='data:image/png;base64,__SHEET__';
+})();</script></html>

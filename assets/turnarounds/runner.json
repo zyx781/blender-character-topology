@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "character": "行者",
+  "preset": "runner",
+  "sha256": "3A625069241BD2A0FBF568F8927E6DC6BD9F3377416CFDD0967606504E7E8CE8",
+  "page": [
+    1536,
+    1024
+  ],
+  "centers": [
+    326,
+    768,
+    1206
+  ],
+  "baseline": 988,
+  "skull": 24,
+  "nominal_cm": 171,
+  "lines": {
+    "hair": 10,
+    "eye": 95,
+    "chin": 145,
+    "collar": 149,
+    "shoulderSeam": 190,
+    "cuff": 278,
+    "armwrap": 425,
+    "waistTop": 391,
+    "belt": 404,
+    "waistBottom": 417,
+    "hem": 391,
+    "fingertips": 547,
+    "crotch": 503,
+    "shin": 819,
+    "boot": 876
+  },
+  "joints": {
+    "shoulder": [
+      238,
+      777,
+      1294,
+      210
+    ],
+    "elbow": [
+      201,
+      781,
+      1331,
+      325
+    ],
+    "wrist": [
+      149,
+      767,
+      1384,
+      451
+    ],
+    "hip": [
+      279,
+      758,
+      1253,
+      470
+    ],
+    "knee": [
+      272,
+      748,
+      1260,
+      668
+    ],
+    "ankle": [
+      266,
+      769,
+      1266,
+      937
+    ]
+  },
+  "front_halfwidths": {
+    "neck": 24,
+    "shoulder": 94,
+    "bust": 75,
+    "waist": 62,
+    "sash": 63,
+    "hem": 66,
+    "thighOuter": 91,
+    "kneeOuter": 93,
+    "boot": 31
+  },
+  "profile": {
+    "head": [
+      712,
+      821
+    ],
+    "collar": [
+      738,
+      805
+    ],
+    "chest": [
+      702,
+      826
+    ],
+    "waist": [
+      701,
+      809
+    ],
+    "hips": [
+      694,
+      819
+    ],
+    "calf": [
+      736,
+      791
+    ],
+    "boot": [
+      674,
+      801
+    ]
+  },
+  "head_axes": [
+    0.873,
+    0.941,
+    0.905
+  ],
+  "head_center_y": -0.816
+}
